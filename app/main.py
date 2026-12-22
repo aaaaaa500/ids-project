@@ -15,6 +15,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Load the saved pipeline once, when the API starts
 # Загружаем сохранённый пайплайн один раз, при старте API
 pipe = joblib.load(os.path.join(BASE_DIR, "models", "model.joblib"))                      # pipe = preparation + model / подготовка + модель
+type_pipe = joblib.load(os.path.join(BASE_DIR, "models", "type_model.joblib"))
 feature_columns = joblib.load(os.path.join(BASE_DIR, "models", "feature_columns.joblib"))  # feature_columns = columns the model expects / столбцы, которые ждёт модель
 prep = pipe.named_steps["prep"]
 model = pipe.named_steps["model"]
@@ -56,9 +57,11 @@ def predict(flow: Flow):
         top = contrib.reindex(contrib.abs().sort_values(ascending=False).index).head(5)
         top_features = "; ".join(f"{n}({v:+.2f})" for n, v in top.items())
 
-        attack_type = flow.attack_type or "unknown"
+        attack_type = str(type_pipe.predict(df)[0])
         write_alert(flow.flow_id, attack_type, probability, level, top_features, flow.features)
         if level in ("HIGH", "MEDIUM"):  # LOW goes only to the log, so the bot does not spam / LOW только в журнал, чтобы бот не спамил
             send_telegram_alert(attack_type, probability, level)
 
-    return {"probability": round(probability, 4), "level": level, "top_features": top_features}
+    return {"probability": round(probability, 4), "level": level,
+            "attack_type": attack_type if level != "NORMAL" else None,
+            "top_features": top_features}

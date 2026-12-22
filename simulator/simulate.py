@@ -18,5 +18,6 @@ for _, row in sample.iterrows():
         "attack_type": row["attack_cat"],  # in the demo the type comes from the dataset / в демо тип берём из датасета
     }
     r = requests.post("http://127.0.0.1:8000/predict", json=body, timeout=10)
-    print(row["attack_cat"], "->", r.json()["level"], r.json()["probability"])
+    res = r.json()  # res = answer of the API / ответ API
+    print("true:", row["attack_cat"], "| predicted:", res["attack_type"], "|", res["level"], res["probability"])
     time.sleep(1)  # pause 1 second, like live traffic / пауза 1 секунда, как живой трафик

@@ -108,7 +108,7 @@ def live_tab():
     d1, d2, d3 = st.columns(3)
     d1.metric("Attack probability", f"{r['probability']:.3f}")
     d2.metric("Risk level", r["level"])
-    d3.metric("Attack type (demo)", r["attack_type"])
+    d3.metric("Attack type (predicted)", r["attack_type"])
 
     left, right = st.columns(2)
     with left:
