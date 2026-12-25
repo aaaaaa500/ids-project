@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 
 import pandas as pd
+import requests
 import streamlit as st
 
 # BASE_DIR = ids-project folder (one level above dashboard/)
@@ -132,33 +133,120 @@ def live_tab():
         st.rerun()
 
 
+# ===== Mizambekov Assanali =====
+API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
+
+EXAMPLE = {
+    "dur": 0.000009, "proto": "udp", "service": "dns", "state": "INT", "spkts": 2, "dpkts": 0,
+    "sbytes": 114, "dbytes": 0, "rate": 111111.1, "sttl": 254, "dttl": 0, "sload": 50666664, "dload": 0,
+    "sloss": 0, "dloss": 0, "sinpkt": 0.009, "dinpkt": 0, "sjit": 0, "djit": 0, "swin": 0, "stcpb": 0,
+    "dtcpb": 0, "dwin": 0, "tcprtt": 0, "synack": 0, "ackdat": 0, "smean": 57, "dmean": 0,
+    "trans_depth": 0, "response_body_len": 0, "ct_srv_src": 30, "ct_state_ttl": 2, "ct_dst_ltm": 30,
+    "ct_src_dport_ltm": 30, "ct_dst_sport_ltm": 15, "ct_dst_src_ltm": 30, "is_ftp_login": 0,
+    "ct_ftp_cmd": 0, "ct_flw_http_mthd": 0, "ct_src_ltm": 30, "ct_srv_dst": 30, "is_sm_ips_ports": 0,
+}
+
+
+def csv_tab():
+    st.subheader("Check CSV")
+    file = st.file_uploader("CSV file", type="csv")
+    if file is None or not st.button("Check"):
+        return
+    try:
+        r = requests.post(API_URL + "/predict_csv", files={"file": file.getvalue()}, timeout=120)
+    except requests.RequestException:
+        st.error("API is not working")
+        return
+    if r.status_code != 200:
+        st.error(r.text)
+        return
+    res = r.json()
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Total flows", res["total"])
+    c2.metric("Suspicious", res["suspicious"])
+    c3.metric("Skipped bad rows", res["skipped"])
+    st.write("Top 1000 most dangerous flows")
+    st.dataframe(pd.DataFrame(res["rows"]), hide_index=True)
+
+
+def fool_tab():
+    st.subheader("Fool the IDS")
+    st.write("Change the attack and check if the models still catch it")
+    flows = {"Example (made by hand)": EXAMPLE}
+    df = load_alerts()
+    if df is not None:
+        for _, r in df.tail(20).iterrows():
+            flows[f"{r['time']} flow {r['flow_id']} {r['attack_type']}"] = json.loads(r["flow_json"])
+    name = st.selectbox("Attack", list(flows))
+    flow = flows[name]
+
+    sttl = st.slider("sttl", 0, 255, int(flow["sttl"]), key="sttl" + name)
+    ct = st.slider("ct_state_ttl", 0, 6, int(flow["ct_state_ttl"]), key="ct" + name)
+    size = st.slider("sbytes x", 1, 50, 1, key="size" + name)
+    dur = st.slider("dur x", 1, 1000, 1, key="dur" + name)
+    changes = {"sttl": sttl, "ct_state_ttl": ct, "sbytes": flow["sbytes"] * size, "dur": flow["dur"] * dur}
+    try:
+        r = requests.post(API_URL + "/compare", json={"features": flow, "changes": changes}, timeout=30)
+    except requests.RequestException:
+        st.error("API is not working")
+        return
+    if r.status_code != 200:
+        st.error(r.text)
+        return
+
+    names = {"model_a": "Model A (all features)", "model_b": "Model B (no TTL)"}
+    for key, m in r.json().items():
+        st.metric(names[key], m["after"], round(m["after"] - m["before"], 4))
+        if m["level_before"] == "NORMAL":
+            st.info("Not caught even before changes")
+        elif m["level_after"] == "NORMAL":
+            st.error("FOOLED")
+        else:
+            st.success("CAUGHT, level " + m["level_after"])
+
+
+def new_metrics():
+    path = os.path.join(BASE_DIR, "models", "metrics.json")
+    if not os.path.exists(path):
+        return False
+    st.subheader("Metrics")
+    st.dataframe(pd.DataFrame(json.load(open(path))))
+    path = os.path.join(BASE_DIR, "models", "thresholds.json")
+    if os.path.exists(path):
+        st.subheader("Thresholds")
+        st.dataframe(pd.DataFrame(json.load(open(path))))
+    return True
+# ===== end Mizambekov Assanali =====
+
+
 def model_tab():
-    # Numbers are copied from notebook 3 (update them if you retrain the model)
-    # Цифры скопированы из ноутбука 3 (обнови их, если переобучишь модель)
-    st.subheader("Model: LightGBM (test set, threshold 0.5)")
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("ROC-AUC", "0.9844")
-    m2.metric("Precision", "0.8234")
-    m3.metric("Recall", "0.9846")
-    m4.metric("F1", "0.8968")
+    if not new_metrics():  # Mizambekov Assanali
+        # Numbers are copied from notebook 3 (update them if you retrain the model)
+        # Цифры скопированы из ноутбука 3 (обнови их, если переобучишь модель)
+        st.subheader("Model: LightGBM (test set, threshold 0.5)")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("ROC-AUC", "0.9844")
+        m2.metric("Precision", "0.8234")
+        m3.metric("Recall", "0.9846")
+        m4.metric("F1", "0.8968")
 
-    st.subheader("Threshold analysis / Анализ порогов")
-    threshold_df = pd.DataFrame({
-        "threshold": [0.3, 0.5, 0.7, 0.9],
-        "caught_attacks": [45153, 44633, 43601, 41143],
-        "missed_attacks": [179, 699, 1731, 4189],
-        "false_alarms": [13744, 9573, 5387, 1564],
-        "precision": [0.767, 0.823, 0.890, 0.963],
-        "recall": [0.996, 0.985, 0.962, 0.908],
-    })
-    st.dataframe(threshold_df, hide_index=True)
+        st.subheader("Threshold analysis / Анализ порогов")
+        threshold_df = pd.DataFrame({
+            "threshold": [0.3, 0.5, 0.7, 0.9],
+            "caught_attacks": [45153, 44633, 43601, 41143],
+            "missed_attacks": [179, 699, 1731, 4189],
+            "false_alarms": [13744, 9573, 5387, 1564],
+            "precision": [0.767, 0.823, 0.890, 0.963],
+            "recall": [0.996, 0.985, 0.962, 0.908],
+        })
+        st.dataframe(threshold_df, hide_index=True)
 
-    st.subheader("Risk levels (Decision engine) / Уровни риска")
-    st.dataframe(pd.DataFrame({
-        "level": ["HIGH", "MEDIUM", "LOW", "NORMAL"],
-        "probability": [">= 0.9", "0.7 - 0.9", "0.5 - 0.7", "< 0.5"],
-        "action": ["Telegram + log", "Telegram + log", "log only", "no action"],
-    }), hide_index=True)
+        st.subheader("Risk levels (Decision engine) / Уровни риска")
+        st.dataframe(pd.DataFrame({
+            "level": ["HIGH", "MEDIUM", "LOW", "NORMAL"],
+            "probability": [">= 0.9", "0.7 - 0.9", "0.5 - 0.7", "< 0.5"],
+            "action": ["Telegram + log", "Telegram + log", "log only", "no action"],
+        }), hide_index=True)
 
     st.subheader("Charts / Графики")
     images = [  # images = (file name, title) / (имя файла, заголовок)
@@ -183,7 +271,7 @@ def model_tab():
 
 # ---- Page layout / Устройство страницы ----
 auto = st.checkbox("Auto-refresh every 3 seconds / Автообновление каждые 3 секунды", value=True)
-tab1, tab2 = st.tabs(["Live alerts", "Model info"])
+tab1, tab2, tab3, tab4 = st.tabs(["Live alerts", "Model info", "Check CSV", "Fool the IDS"])
 
 with tab1:
     # fragment with run_every refreshes only this block, not the whole page
@@ -192,3 +280,11 @@ with tab1:
 
 with tab2:
     model_tab()
+
+# ===== Mizambekov Assanali =====
+with tab3:
+    csv_tab()
+
+with tab4:
+    fool_tab()
+# ===== end Mizambekov Assanali =====
