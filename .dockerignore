@@ -3,3 +3,4 @@ notebooks/
 .git/
 logs/
 __pycache__/
+venv

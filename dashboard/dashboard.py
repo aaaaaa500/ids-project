@@ -194,7 +194,7 @@ def fool_tab():
         st.error(r.text)
         return
 
-    names = {"model_a": "Model A (all features)", "model_b": "Model B (no TTL)"}
+    names = {"model_A": "Model A (all features)", "model_B": "Model B (no TTL)"}
     for key, m in r.json().items():
         st.metric(names[key], m["after"], round(m["after"] - m["before"], 4))
         if m["level_before"] == "NORMAL":
@@ -210,7 +210,10 @@ def new_metrics():
     if not os.path.exists(path):
         return False
     st.subheader("Metrics")
-    st.dataframe(pd.DataFrame(json.load(open(path))))
+    data = json.load(open(path))
+    st.dataframe(pd.DataFrame(data["test_metrics"]), hide_index=True)
+    st.subheader("Recall by attack type (low threshold)")
+    st.dataframe(pd.DataFrame(data["recall_by_attack_type_low"]))
     path = os.path.join(BASE_DIR, "models", "thresholds.json")
     if os.path.exists(path):
         st.subheader("Thresholds")
@@ -255,6 +258,9 @@ def model_tab():
         ("roc_curve.png", "ROC curve"),
         ("threshold_analysis.png", "Precision and recall by threshold"),
         ("recall_by_attack_type.png", "Recall per attack type"),
+        ("ttl_robustness.png", "Fool the IDS: missed attacks"),  # Mizambekov Assanali
+        ("metrics_A_B.png", "Model A vs Model B"),  # Mizambekov Assanali
+        ("feature_importance_A_B.png", "Feature importance A vs B"),  # Mizambekov Assanali
         ("class_balance.png", "Class balance"),
         ("attack_types.png", "Attack types"),
         ("top_correlations.png", "Top correlations with label"),

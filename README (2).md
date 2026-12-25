@@ -19,7 +19,8 @@ Run in this order:
 1. `data_cleaning_eda`
 2. `preprocessing_modelling`
 3. `evaluation_thresholds_shap`
-4. `attack_type_model`
+4. `ttl_robustness`
+5. `attack_type_model`
 
 ## Run
 ```
@@ -52,12 +53,17 @@ TELEGRAM_CHAT_ID=...
 - Model A: all features (`model.joblib`, `feature_columns.joblib`)
 - Model B: no `sttl`, `dttl`, `ct_state_ttl` (`model_no_ttl.joblib`, `feature_columns_no_ttl.joblib`)
 
-Optional files in `models/`:
-```
-thresholds.json: {"model_a": {"low": 0.5, "medium": 0.7, "high": 0.9}, "model_b": {"low": 0.5, "medium": 0.7, "high": 0.9}}
-metrics.json: {"model_a": {"roc_auc": 0.0, "recall": 0.0}, "model_b": {"roc_auc": 0.0, "recall": 0.0}}
-```
-Numbers here only show the format.
+`thresholds.json` - risk level thresholds (chosen on validation), `metrics.json` - test metrics.
+
+## Results (test set)
+| | Model A | Model B |
+|---|---|---|
+| ROC-AUC | 0.9843 | 0.9829 |
+| Recall (low threshold) | 0.9723 | 0.9689 |
+| False alarms (low threshold) | 19.6% | 19.4% |
+| Missed attacks after sttl = 31 | 99.9% | 0% |
+
+Model B does not see TTL, so it can not be fooled by TTL. We change numbers in the table, not real packets.
 
 ## Limitations
 - The dataset is lab traffic, results on a real network can be different.

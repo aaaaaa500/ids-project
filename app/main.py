@@ -34,11 +34,11 @@ class Flow(BaseModel):
 text_cols = ["proto", "service", "state"]
 num_cols = [c for c in feature_columns if c not in text_cols]
 
-models = {"model_a": (pipe, feature_columns)}
+models = {"model_A": (pipe, feature_columns)}
 path_b = os.path.join(BASE_DIR, "models", "model_no_ttl.joblib")
 if os.path.exists(path_b):
     cols_b = joblib.load(os.path.join(BASE_DIR, "models", "feature_columns_no_ttl.joblib"))
-    models["model_b"] = (joblib.load(path_b), cols_b)
+    models["model_B"] = (joblib.load(path_b), cols_b)
 
 
 def check_flow(f):
