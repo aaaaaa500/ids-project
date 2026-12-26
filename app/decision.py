@@ -1,12 +1,23 @@
-def get_level(probability):
-    """
-    Turns attack probability into a risk level.
-    Превращает вероятность атаки в уровень риска.
-    """
-    if probability >= 0.9:
+# ===== Mizambekov Assanali =====
+import json
+import os
+
+thresholds = {
+    "model_A": {"low": 0.5, "medium": 0.7, "high": 0.9},
+    "model_B": {"low": 0.5, "medium": 0.7, "high": 0.9},
+}
+path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "thresholds.json")
+if os.path.exists(path):
+    thresholds = json.load(open(path))
+
+
+def get_level(probability, name="model_A"):
+    t = thresholds[name]
+    if probability >= t["high"]:
         return "HIGH"
-    if probability >= 0.7:
+    if probability >= t["medium"]:
         return "MEDIUM"
-    if probability >= 0.5:
+    if probability >= t["low"]:
         return "LOW"
-    return "NORMAL"  # below 0.5: no action 
+    return "NORMAL"
+# ===== end Mizambekov Assanali =====
