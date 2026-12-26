@@ -1,0 +1,12 @@
+scenario,A_missed_share,B_missed_share
+a) sttl = 31,0.9986,0.0
+a) sttl = 62,0.0002,0.0
+a) sttl = 64,0.0023,0.0
+a) sttl = 128,0.0023,0.0
+b) sttl = 31 and ct_state_ttl = 0,0.9986,0.0
+b) sttl = 62 and ct_state_ttl = 0,0.0289,0.0
+b) sttl = 64 and ct_state_ttl = 0,0.0638,0.0
+b) sttl = 128 and ct_state_ttl = 0,0.0638,0.0
+c) sbytes = normal median,0.0048,0.0044
+c) dur = normal median,0.001,0.0012
+c) sbytes and dur = normal median,0.0037,0.0038
