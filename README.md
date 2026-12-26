@@ -38,11 +38,16 @@ Demo traffic (needs `data/test_clean.csv` from notebook 1):
 ```
 python simulator/simulate.py
 ```
-For Telegram alerts create `.env`:
+For Telegram alerts create `.env` (Docker reads it automatically):
 ```
 TELEGRAM_TOKEN=...
 TELEGRAM_CHAT_ID=...
 ```
+Without Docker load it before `uvicorn`:
+```
+set -a; source .env; set +a
+```
+If LightGBM says `libgomp.so.1` is missing on Linux: `sudo apt install libgomp1`
 
 ## API
 - `POST /predict` - check one flow
