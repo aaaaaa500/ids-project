@@ -18,6 +18,7 @@ st.set_page_config(page_title="IDS Dashboard", layout="wide")
 st.title("🛡️ Network Intrusion Detection Dashboard")
 
 
+# read alerts from the log
 def load_alerts():
     if not os.path.exists(LOG_FILE):
         return None
@@ -32,6 +33,7 @@ def load_alerts():
     return df
 
 
+# saved to a separate file
 def mark_false_alarm(key):
     is_new = not os.path.exists(FEEDBACK_FILE)
     with open(FEEDBACK_FILE, "a", newline="", encoding="utf-8") as f:
@@ -41,6 +43,7 @@ def mark_false_alarm(key):
         writer.writerow([key, datetime.now().strftime("%Y-%m-%d %H:%M:%S")])
 
 
+# text to numbers for the chart
 def parse_top_features(text):
     items = {}
     for part in str(text).split("; "):
@@ -66,6 +69,7 @@ def live_tab():
     counts = df["level"].value_counts().reindex(["HIGH", "MEDIUM", "LOW"]).fillna(0)
     st.bar_chart(counts)
 
+    # newest first
     view = df.iloc[::-1].reset_index(drop=True)
     table = pd.DataFrame({
         "time": view["time"],
@@ -113,6 +117,7 @@ def live_tab():
 # ===== Mizambekov Assanali =====
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
+# made by hand, not from dataset
 EXAMPLE = {
     "dur": 0.000009, "proto": "udp", "service": "dns", "state": "INT", "spkts": 2, "dpkts": 0,
     "sbytes": 114, "dbytes": 0, "rate": 111111.1, "sttl": 254, "dttl": 0, "sload": 50666664, "dload": 0,
@@ -146,6 +151,7 @@ def csv_tab():
     st.dataframe(pd.DataFrame(res["rows"]), hide_index=True)
 
 
+# change ttl and see which model fails
 def fool_tab():
     st.subheader("Fool the IDS")
     st.write("Change the attack and check if the models still catch it")

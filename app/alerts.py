@@ -9,6 +9,7 @@ LOG_FILE = os.path.join(BASE_DIR, "logs", "alerts_log.csv")
 COLUMNS = ["time", "flow_id", "attack_type", "probability", "level",
            "top_features", "flow_json", "false_alarm"]
 
+# save alert to csv
 def write_alert(flow_id, attack_type, probability, level, top_features, features):
     os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
     is_new = not os.path.exists(LOG_FILE)

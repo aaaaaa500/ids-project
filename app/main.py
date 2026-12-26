@@ -13,12 +13,14 @@ from app.telegram_bot import send_telegram_alert
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# load models once at start
 pipe = joblib.load(os.path.join(BASE_DIR, "models", "model.joblib"))
 type_pipe = joblib.load(os.path.join(BASE_DIR, "models", "type_model.joblib"))
 feature_columns = joblib.load(os.path.join(BASE_DIR, "models", "feature_columns.joblib"))
 prep = pipe.named_steps["prep"]
 model = pipe.named_steps["model"]
 feature_names = prep.get_feature_names_out()
+# shap shows why the model decided so
 explainer = shap.TreeExplainer(model)
 
 app = FastAPI(title="IDS API")
@@ -32,12 +34,14 @@ text_cols = ["proto", "service", "state"]
 num_cols = [c for c in feature_columns if c not in text_cols]
 
 models = {"model_A": (pipe, feature_columns)}
+# model B = same but without ttl
 path_b = os.path.join(BASE_DIR, "models", "model_no_ttl.joblib")
 if os.path.exists(path_b):
     cols_b = joblib.load(os.path.join(BASE_DIR, "models", "feature_columns_no_ttl.joblib"))
     models["model_B"] = (joblib.load(path_b), cols_b)
 
 
+# check input, 422 if something is wrong
 def check_flow(f):
     for c in feature_columns:
         if c not in f:
@@ -58,6 +62,7 @@ def get_prob(name, f):
     return round(float(m.predict_proba(pd.DataFrame([f])[cols])[0, 1]), 4)
 
 
+# check many flows from csv
 @app.post("/predict_csv")
 def predict_csv(file: UploadFile):
     try:
@@ -72,6 +77,7 @@ def predict_csv(file: UploadFile):
     df = df[feature_columns].copy()
     for c in num_cols:
         df[c] = pd.to_numeric(df[c], errors="coerce")
+    # skip bad rows
     df = df.replace([math.inf, -math.inf], math.nan).dropna()
     if len(df) == 0:
         raise HTTPException(422, "no good rows")
@@ -95,12 +101,14 @@ class Compare(BaseModel):
     changes: dict
 
 
+# fool the ids: before and after changes
 @app.post("/compare")
 def compare(data: Compare):
     old = data.features
     check_flow(old)
     new = {**old, **data.changes}
     check_flow(new)
+    # these fields depend on size and duration
     if new["sbytes"] != old["sbytes"] or new["dur"] != old["dur"]:
         if new["spkts"] > 0 and new["dur"] > 0:
             new["smean"] = round(new["sbytes"] / new["spkts"])
@@ -127,6 +135,7 @@ def predict(flow: Flow):
     probability = float(pipe.predict_proba(df)[0, 1])
     level = get_level(probability)
 
+    # normal, nothing to do
     if level == "NORMAL":
         return {"probability": round(probability, 4), "level": level, "attack_type": None, "top_features": ""}
 
@@ -136,10 +145,12 @@ def predict(flow: Flow):
     values = explainer(x).values
     if values.ndim == 3:
         values = values[:, :, 1]
+    # top 5 reasons
     names = [n.split("__", 1)[1] for n in feature_names]
     pairs = sorted(zip(names, values[0]), key=lambda t: abs(t[1]), reverse=True)[:5]
     top_features = "; ".join(f"{n}({v:+.2f})" for n, v in pairs)
 
+    # second model, only for attacks
     attack_type = str(type_pipe.predict(df)[0])
     write_alert(flow.flow_id, attack_type, probability, level, top_features, flow.features)
     if level in ("HIGH", "MEDIUM"):

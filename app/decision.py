@@ -2,6 +2,7 @@
 import json
 import os
 
+# default, replaced by thresholds.json
 thresholds = {
     "model_A": {"low": 0.5, "medium": 0.7, "high": 0.9},
     "model_B": {"low": 0.5, "medium": 0.7, "high": 0.9},
